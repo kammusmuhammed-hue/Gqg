@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ulusal Dijital Hizmet Portalı - Demo</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css"/>
+
+<style>
+body{margin:0;font-family:'Source Serif 4',serif;background:#eef1f5;}
+.topbar{background:#c8102e;color:white;text-align:center;padding:6px;font-size:13px;}
+header{background:#1f3c88;color:white;text-align:center;padding:15px;font-weight:700;}
+.hidden{display:none;}
+
+.nav{background:#163172;text-align:center;padding:10px;}
+.nav button{margin:5px;padding:8px 15px;background:#1f3c88;color:white;border:none;border-radius:5px;cursor:pointer;}
+
+.container{max-width:1100px;margin:30px auto;background:white;padding:30px;border-radius:8px;box-shadow:0 8px 25px rgba(0,0,0,0.08);}
+input,select{width:100%;padding:10px;margin-bottom:15px;border:1px solid #ccc;border-radius:5px;}
+button.action{width:100%;padding:12px;background:#1f3c88;color:white;border:none;border-radius:5px;cursor:pointer;}
+
+.cards{display:flex;gap:20px;flex-wrap:wrap;margin-bottom:20px;}
+.card{flex:1;background:#f4f6fa;padding:20px;border-left:6px solid #1f3c88;border-radius:6px;min-width:200px;}
+
+.result{margin-top:20px;padding:20px;background:#f4f6fa;border-left:6px solid #1f3c88;}
+
+table{width:100%;border-collapse:collapse;margin-top:20px;}
+table th, table td{border:1px solid #ddd;padding:8px;text-align:center;}
+table th{background:#1f3c88;color:white;}
+
+#map{height:350px;margin-top:20px;border-radius:6px;}
+footer{text-align:center;padding:15px;font-size:12px;background:#f0f0f0;margin-top:40px;}
+</style>
+</head>
+<body>
+
+<div class="topbar">T.C. Dijital Hizmet Portalı - DEMO SİSTEM</div>
+<header>ULUSAL PARSEL & REFERANS SORGULAMA PORTALI</header>
+
+<!-- LOGIN -->
+<div class="container" id="loginBox">
+<h2>Kimlik Doğrulama</h2>
+<input type="text" placeholder="Kullanıcı Adı">
+<input type="password" placeholder="Şifre">
+<button class="action" onclick="giris()">GİRİŞ YAP</button>
+</div>
+
+<!-- PANEL -->
+<div id="panel" class="hidden">
+
+<div class="nav">
+<button onclick="showSection('dashboard')">Dashboard</button>
+<button onclick="showSection('ref')">Referans Sorgu</button>
+<button onclick="showSection('parsel')">Ada Parsel</button>
+<button onclick="showSection('harita')">Harita</button>
+<button onclick="cikis()">Çıkış</button>
+</div>
+
+<div class="container section" id="dashboard">
+<h2>Sistem Dashboard</h2>
+<div class="cards">
+<div class="card"><strong>Toplam Sorgu</strong><br><span id="totalSorgu">0</span></div>
+<div class="card"><strong>Bugünkü Sorgu</strong><br><span id="todaySorgu">0</span></div>
+<div class="card"><strong>Aktif Kullanıcı</strong><br>1</div>
+</div>
+</div>
+
+<div class="container section hidden" id="ref">
+<h2>Referans No ile Sorgulama</h2>
+<input type="text" id="refNo" placeholder="Sistem Referans No">
+<button class="action" onclick="refSorgula()">SORGULA</button>
+<div id="refResult" class="result hidden"></div>
+</div>
+
+<div class="container section hidden" id="parsel">
+<h2>Ada Parsel Sorgulama</h2>
+<select id="sehir">
+<option>İstanbul</option>
+<option>Ankara</option>
+<option>İzmir</option>
+<option>Bursa</option>
+<option>Antalya</option>
+</select>
+<input type="text" placeholder="İlçe">
+<input type="number" placeholder="Ada">
+<input type="number" placeholder="Parsel">
+<button class="action" onclick="parselSorgula()">SORGULA</button>
+<div id="parselResult" class="result hidden"></div>
+</div>
+
+<div class="container section hidden" id="harita">
+<h2>Harita Görünümü</h2>
+<div id="map"></div>
+</div>
+
+<div class="container section hidden" id="gecmis">
+<h2>Sorgu Geçmişi</h2>
+<table>
+<thead>
+<tr>
+<th>Tarih</th>
+<th>Tür</th>
+<th>Referans</th>
+</tr>
+</thead>
+<tbody id="gecmisBody"></tbody>
+</table>
+</div>
+
+</div>
+
+<footer>Bu sistem demo amaçlıdır. Gerçek resmi veri içermez.</footer>
+
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+<script>
+
+let toplam=0;
+let today=0;
+
+function giris(){
+document.getElementById("loginBox").style.display="none";
+document.getElementById("panel").classList.remove("hidden");
+}
+
+function cikis(){location.reload();}
+
+function showSection(id){
+document.querySelectorAll(".section").forEach(s=>s.classList.add("hidden"));
+document.getElementById(id).classList.remove("hidden");
+if(id==="harita"){setTimeout(initMap,200);}
+}
+
+function randomSec(arr){return arr[Math.floor(Math.random()*arr.length)];}
+
+function randomRef(){
+return "REF-"+Math.floor(Math.random()*1000000);
+}
+
+function addGecmis(tur,ref){
+let row=`<tr><td>${new Date().toLocaleString()}</td><td>${tur}</td><td>${ref}</td></tr>`;
+document.getElementById("gecmisBody").innerHTML+=row;
+}
+
+function updateStats(){
+toplam++; today++;
+document.getElementById("totalSorgu").innerText=toplam;
+document.getElementById("todaySorgu").innerText=today;
+}
+
+function refSorgula(){
+let ref=randomRef();
+let durum=randomSec(["Aktif","Pasif","İşlemde"]);
+let sonuc=document.getElementById("refResult");
+
+sonuc.innerHTML=`
+<strong>Referans No:</strong> ${ref}<br>
+<strong>Kayıt Türü:</strong> Sistem Kaydı<br>
+<strong>Durum:</strong> ${durum}<br>
+<strong>Kayıt Tarihi:</strong> ${new Date().toLocaleDateString()}
+`;
+sonuc.classList.remove("hidden");
+
+updateStats();
+addGecmis("Referans",ref);
+}
+
+function parselSorgula(){
+let sehir=document.getElementById("sehir").value;
+let alan=300+Math.floor(Math.random()*1200);
+let nitelik=randomSec(["Arsa","Tarla","Konut","Bahçe"]);
+let ref=randomRef();
+
+let sonuc=document.getElementById("parselResult");
+sonuc.innerHTML=`
+<strong>Şehir:</strong> ${sehir}<br>
+<strong>Parsel Alanı:</strong> ${alan} m²<br>
+<strong>Nitelik:</strong> ${nitelik}<br>
+<strong>Kayıt Referansı:</strong> ${ref}<br>
+<strong>Kayıt Tarihi:</strong> ${new Date().toLocaleDateString()}
+`;
+sonuc.classList.remove("hidden");
+
+updateStats();
+addGecmis("Parsel",ref);
+}
+
+let map;
+function initMap(){
+if(map){return;}
+map=L.map('map').setView([39.925533,32.866287],6);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19}).addTo(map);
+L.marker([39.925533,32.866287]).addTo(map)
+.bindPopup("Örnek Parsel Konumu")
+.openPopup();
+}
+
+</script>
+</body>
+</html>
